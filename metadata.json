@@ -1,0 +1,6 @@
+{
+  "name": "Линия 90",
+  "description": "Четыре каркасных проекта дома на сваях: два одноэтажных (93–94 м² по наружным стенам) и два двухэтажных (94–95 м² чистой площади внутри, 90–105 м²).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
