@@ -168,8 +168,8 @@ export function House3DViewer({
     const sunKey = new THREE.DirectionalLight(0xfff1d6, 1.55);
     sunKey.position.set(14, 19, 13);
     sunKey.castShadow = !isSoftwareGl;
-    sunKey.shadow.mapSize.width = 2048;
-    sunKey.shadow.mapSize.height = 2048;
+    sunKey.shadow.mapSize.width = 1024;
+    sunKey.shadow.mapSize.height = 1024;
     sunKey.shadow.camera.near = 2;
     sunKey.shadow.camera.far = 55;
     sunKey.shadow.camera.left = -15;

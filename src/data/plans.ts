@@ -38,7 +38,7 @@ export const WALL_SYSTEMS: Record<WallSystemId, WallSystem> = {
 };
 
 export const SLIDING_INTERIOR_IMAGE =
-  '/src/assets/images/sliding_partition_interior_1798386616736.jpg';
+  'src/assets/images/sliding_partition_interior_1798386616736.jpg';
 
 export type TwoStoryRoofId = 'hip_20' | 'gable_22' | 'mansard_35';
 
@@ -1161,7 +1161,7 @@ export const HOUSE_PLANS: Record<PlanVariantId, HousePlanDef> = {
     pileCount: 20,
     pileGrid: '5×4',
     masterSeparationNote: 'Рядом с Детской 1 (базовый вариант)',
-    heroImage: '/src/assets/images/single_story_house_1798386615730.jpg',
+    heroImage: 'src/assets/images/single_story_house_1798386615730.jpg',
     heroImageAlt: 'Одноэтажный каркасный дом Горизонт-93 на сваях',
     floors: [SINGLE_FLOOR_1],
     summary:
@@ -1192,7 +1192,7 @@ export const HOUSE_PLANS: Record<PlanVariantId, HousePlanDef> = {
     pileCount: 15,
     pileGrid: '5×3',
     masterSeparationNote: 'Спальня и детские на 2 эт. (шкаф-буфер)',
-    heroImage: '/src/assets/images/two_story_house_1798386616363.jpg',
+    heroImage: 'src/assets/images/two_story_house_1798386616363.jpg',
     heroImageAlt: 'Двухэтажный каркасный дом Вертикаль-95 на сваях',
     floors: [DOUBLE_FLOOR_1, DOUBLE_FLOOR_2],
     summary:
@@ -1223,7 +1223,7 @@ export const HOUSE_PLANS: Record<PlanVariantId, HousePlanDef> = {
     pileCount: 20,
     pileGrid: '5×4',
     masterSeparationNote: 'Максимальная в 1 этаже: буфер 5,88 м, ноль общих стен',
-    heroImage: '/src/assets/images/single_story_house_1798386615730.jpg',
+    heroImage: 'src/assets/images/single_story_house_1798386615730.jpg',
     heroImageAlt: 'Одноэтажный каркасный дом Поляна-94 с разнесёнными спальнями',
     floors: [SPLIT_SINGLE_FLOOR_1],
     summary:
@@ -1254,7 +1254,7 @@ export const HOUSE_PLANS: Record<PlanVariantId, HousePlanDef> = {
     pileCount: 15,
     pileGrid: '5×3',
     masterSeparationNote: 'Максимальная: родители + гостевая на 1 эт., дети на 2 эт.',
-    heroImage: '/src/assets/images/two_story_house_1798386616363.jpg',
+    heroImage: 'src/assets/images/two_story_house_1798386616363.jpg',
     heroImageAlt: 'Двухэтажный каркасный дом Дуэт-94 со спальней родителей и гостевой на 1 этаже',
     floors: [MASTER_DOWN_FLOOR_1, MASTER_DOWN_FLOOR_2],
     summary:

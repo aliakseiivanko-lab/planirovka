@@ -119,16 +119,16 @@ function createRoofSeamTexture(maxAnisotropy: number): THREE.CanvasTexture {
 
 function createMeadowTexture(maxAnisotropy: number): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#A8B79A';
-  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillRect(0, 0, 256, 256);
   const rand = makeSeededRandom(123);
-  for (let i = 0; i < 6500; i++) {
-    const x = rand() * 512;
-    const y = rand() * 512;
-    const r = 1 + rand() * 4.5;
+  for (let i = 0; i < 900; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 1 + rand() * 3;
     ctx.fillStyle =
       rand() > 0.5
         ? `rgba(128, 146, 110, ${0.08 + rand() * 0.14})`

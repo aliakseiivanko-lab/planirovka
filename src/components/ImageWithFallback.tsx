@@ -6,6 +6,8 @@ interface ImageWithFallbackProps {
   alt: string;
   className?: string;
   fallbackTitle?: string;
+  loading?: 'eager' | 'lazy';
+  fetchPriority?: 'high' | 'low' | 'auto';
 }
 
 export function ImageWithFallback({
@@ -13,6 +15,8 @@ export function ImageWithFallback({
   alt,
   className = '',
   fallbackTitle,
+  loading = 'eager',
+  fetchPriority = 'auto',
 }: ImageWithFallbackProps) {
   const [failed, setFailed] = useState(false);
 
@@ -35,6 +39,9 @@ export function ImageWithFallback({
     <img
       src={src}
       alt={alt}
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}

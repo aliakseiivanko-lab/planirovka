@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { Eye, Layers, Printer, Ruler } from 'lucide-react';
 import {
   DOUBLE_STAIR_SPEC,
@@ -13,11 +13,14 @@ import {
 import type { PlanVariantId, RoomDef, WallSystemId } from './types/plan';
 import { ComparisonSection } from './components/ComparisonSection';
 import { FloorPlanSvg } from './components/FloorPlanSvg';
-import { House3DViewer } from './components/House3DViewer';
 import { ImageWithFallback } from './components/ImageWithFallback';
 import { RoomInspector } from './components/RoomInspector';
 import { ScheduleTable } from './components/ScheduleTable';
 import { SectionElevationSvg } from './components/SectionElevationSvg';
+
+const House3DViewer = lazy(() =>
+  import('./components/House3DViewer').then((m) => ({ default: m.House3DViewer }))
+);
 
 type FloorViewMode = '1' | '2' | 'both';
 
@@ -184,6 +187,7 @@ export default function App() {
                   src={plan.heroImage}
                   alt={plan.heroImageAlt}
                   fallbackTitle={plan.name}
+                  fetchPriority="high"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -231,12 +235,22 @@ export default function App() {
           </dl>
         </section>
 
-        {/* Interactive Three.js 3D Model Viewer for ALL 4 projects */}
-        <House3DViewer
-          variant={variant}
-          wallSystemId={wallSystemId}
-          onSelectVariant={handleVariantChange}
-        />
+        {/* Interactive Three.js 3D Model Viewer for ALL 4 projects (code-split async chunk) */}
+        <Suspense
+          fallback={
+            <section id="view-3d" className="max-w-[1360px] mx-auto px-5 md:px-8 py-6 scroll-mt-20">
+              <div className="w-full h-[500px] sm:h-[560px] border border-[#DDE2E7] bg-[#E2EAF2] flex items-center justify-center text-sm text-[#475569]">
+                Загрузка интерактивной 3D-модели…
+              </div>
+            </section>
+          }
+        >
+          <House3DViewer
+            variant={variant}
+            wallSystemId={wallSystemId}
+            onSelectVariant={handleVariantChange}
+          />
+        </Suspense>
 
         {/* Interactive Blueprint Studio */}
         <section id="plans" className="max-w-[1360px] mx-auto px-5 md:px-8 py-8 scroll-mt-20">

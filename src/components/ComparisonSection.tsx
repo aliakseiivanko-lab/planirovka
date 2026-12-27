@@ -218,6 +218,7 @@ export function ComparisonSection({
               src={HOUSE_PLANS.single.heroImage}
               alt={HOUSE_PLANS.single.heroImageAlt}
               fallbackTitle="Одноэтажный каркасный дом"
+              loading="lazy"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
           </div>
@@ -233,6 +234,7 @@ export function ComparisonSection({
               src={HOUSE_PLANS.double.heroImage}
               alt={HOUSE_PLANS.double.heroImageAlt}
               fallbackTitle="Двухэтажный каркасный дом"
+              loading="lazy"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
           </div>
@@ -248,6 +250,7 @@ export function ComparisonSection({
               src={SLIDING_INTERIOR_IMAGE}
               alt="Единое пространство кухни и гостиной с обеденной барной стойкой"
               fallbackTitle="Кухня–гостиная с барной стойкой"
+              loading="lazy"
               className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
             />
           </div>
