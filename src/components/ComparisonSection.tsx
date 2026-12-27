@@ -101,18 +101,18 @@ export function ComparisonSection({
       label: 'Дверь в гостиную / вход в дом',
       values: {
         single: 'Обычная дверь / вход наружу',
-        double: 'Проход из холла / вход наружу',
+        double: 'Тамбур-грязная зона / вход наружу',
         single_split: 'Обычная дверь / вход наружу',
-        double_master_down: 'Проход из холла / вход наружу',
+        double_master_down: 'Тамбур-грязная зона / вход наружу',
       },
     },
     {
       label: 'Котельная (вход изнутри)',
       values: {
         single: `${area1('single', 'boiler')} м² · из прихожей`,
-        double: `${area1('double', 'boiler')} м² · холл у входа`,
+        double: `${area1('double', 'boiler')} м² · строго из прихожей`,
         single_split: `${area1('single_split', 'boiler')} м² · из прихожей`,
-        double_master_down: `${area1('double_master_down', 'boiler')} м² · холл у входа`,
+        double_master_down: `${area1('double_master_down', 'boiler')} м² · строго из прихожей`,
       },
     },
     {
@@ -127,10 +127,10 @@ export function ComparisonSection({
     {
       label: 'Детские (м²)',
       values: {
-        single: '8,5 и 8,5 м²',
-        double: '8,5 и 8,3 м²',
+        single: '8,5 и 9,3 м²',
+        double: '10,0 и 9,0 м²',
         single_split: '9,7 и 8,0 м²',
-        double_master_down: '10,7 и 11,1 м²',
+        double_master_down: '13,9 и 13,9 м²',
       },
       mono: true,
     },
@@ -140,7 +140,7 @@ export function ComparisonSection({
         single: 'Да (оба внизу)',
         double: 'Нет (спальня на 2 эт.)',
         single_split: 'Да (оба внизу)',
-        double_master_down: 'Да (11,1 + 6,3 м²)',
+        double_master_down: 'Да (12,6 + 8,5 м²)',
       },
     },
   ];
@@ -152,7 +152,7 @@ export function ComparisonSection({
           Сравнение всех четырёх проектов
         </h2>
         <p className="text-sm text-[#64748B] mt-1">
-          Одноэтажные: 93,5–93,6 м² по наружным стенам · Двухэтажные: 94,3–94,6 м² внутри (114,1 м² по наружным, 15 свай)
+          Одноэтажные: 93,6–102,0 м² по наружным стенам · Двухэтажные: 103,6–121,3 м² внутри (125,2–145,1 м² по наружным, 15 свай)
         </p>
       </div>
 
@@ -240,7 +240,7 @@ export function ComparisonSection({
           </div>
           <figcaption className="mt-2.5 text-sm text-[#475569]">
             <span className="font-semibold text-[#171C22]">02. Двухэтажные (15 свай)</span> ·{' '}
-            Вертикаль-95 и Дуэт-94 (94–95 м² чистой площади внутри)
+            Вертикаль-95 (103,6 м² внутри) и Дуэт-94 (121,3 м² внутри)
           </figcaption>
         </figure>
 

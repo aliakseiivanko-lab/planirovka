@@ -157,6 +157,23 @@ export interface HousePlanDef {
   summary: string;
 }
 
+export interface TerraceSpec {
+  side: 'north' | 'south';
+  /** Start X coordinate in meters relative to base outer origin (0,0) */
+  x: number;
+  width: number;
+  depth: number;
+  pileCount: number;
+  /** Real glazed exterior terrace door (0.90 m wide, swings outward onto the terrace deck) */
+  door: {
+    x: number;
+    width: number;
+    hinge: 'start' | 'end';
+  };
+  /** Short Russian structural note shown when terrace is enabled */
+  note: string;
+}
+
 export interface PlanMetrics {
   exteriorW: number;
   exteriorH: number;

@@ -51,12 +51,12 @@ export function SectionElevationSvg({ planName, exteriorLengthM }: SectionElevat
 
   const zPileTop = S.pileClearanceM; // 0.50
   const zF1Floor = zPileTop + S.lowerSlabM; // 0.80
-  const zF1Ceil = zF1Floor + S.floor1CeilingM; // 3.40
-  const zF2Floor = zF1Ceil + S.interFloorSlabM; // 3.68
-  const zF2Ceil = zF2Floor + S.floor2CeilingM; // 6.18
+  const zF1Ceil = zF1Floor + S.floor1CeilingM; // 3.50
+  const zF2Floor = zF1Ceil + S.interFloorSlabM; // 3.78
+  const zF2Ceil = zF2Floor + S.floor2CeilingM; // 6.48
 
   const isMansard = activeRoof.id === 'mansard_35';
-  const zWallTop = isMansard ? zF2Floor + activeRoof.kneeWallM : zF2Ceil; // 5.18 for mansard, 6.18 for full 2F
+  const zWallTop = isMansard ? zF2Floor + activeRoof.kneeWallM : zF2Ceil; // 5.28 for mansard, 6.48 for full 2F
   const zRidge = activeRoof.ridgeFromGroundM;
   const slopeRad = (activeRoof.pitchDeg * Math.PI) / 180;
   const eaveDrop = ov * Math.tan(slopeRad);
@@ -462,7 +462,7 @@ export function SectionElevationSvg({ planName, exteriorLengthM }: SectionElevat
                 <strong className="text-[#171C22]">Вывод:</strong> {activeRoof.note}
               </p>
               <p>
-                Увеличивать коробку 9,20 × 6,20 м <strong>не требуется</strong>: центральная несущая стена
+                Габариты коробки {fmtM(exteriorLengthM).replace(' м', '')} × 6,20 м не меняют пролёты: центральная несущая стена
                 делит дом на пролёты 2,50 и 3,08 м — они с запасом перекрываются стандартной доской 50×200 мм
                 (шаг 400 мм) без стальных и LVL-балок.
               </p>

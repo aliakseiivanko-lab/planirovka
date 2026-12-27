@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   CRITICAL_FIXTURES,
   DOUBLE_SECTION_SPEC,
+  TERRACE_SPECS,
   WALL_SYSTEMS,
 } from '../data/plans';
 import type {
@@ -18,6 +19,7 @@ export interface BuiltHouseRig {
   floor2Group: THREE.Group | null;
   roofGroup: THREE.Group;
   plinthGroup: THREE.Group;
+  terraceGroup: THREE.Group;
   /** Default base Y offsets (used by exploded view / cutaway damper). */
   floor2BaseY: number;
   roofBaseY: number;
@@ -30,7 +32,7 @@ interface Segment1D {
   end: number;
   sillY: number;
   headY: number;
-  kind: 'window' | 'door';
+  kind: 'window' | 'door' | 'patio_door';
   isExterior?: boolean;
 }
 
@@ -239,6 +241,20 @@ function buildWallWithOpenings(
       placeBox(segMid, seg.sillY - 0.015, segLen + 0.08, 0.035, wallT + 0.08, sillMat, false);
       // Translucent glass pane
       placeBox(segMid, openMidY, segLen - f * 1.6, openH - f * 1.6, 0.02, glassMat, false);
+    } else if (seg.kind === 'patio_door') {
+      const openH = seg.headY;
+      const f = 0.055;
+      // Full-height dark frame + low threshold strip + transparent glazed patio door with horizontal mullion
+      placeBox(seg.start + f / 2, openH / 2, f, openH, wallT + 0.025, frameMat, false);
+      placeBox(seg.end - f / 2, openH / 2, f, openH, wallT + 0.025, frameMat, false);
+      placeBox(segMid, openH - f / 2, segLen, f, wallT + 0.025, frameMat, false);
+      placeBox(segMid, 0.025, segLen + 0.06, 0.05, wallT + 0.08, sillMat, false);
+      // Mid rail & door stile framing glass
+      placeBox(segMid, 0.92, segLen - f * 1.4, 0.05, 0.055, frameMat, false);
+      placeBox(seg.start + f + 0.04, openH / 2, 0.045, openH - f, 0.05, frameMat, false);
+      placeBox(seg.end - f - 0.04, openH / 2, 0.045, openH - f, 0.05, frameMat, false);
+      // See-through glazed door pane
+      placeBox(segMid, openH / 2, segLen - f * 2, openH - f - 0.04, 0.024, glassMat, false);
     } else if (seg.kind === 'door') {
       const openH = seg.headY;
       const f = 0.045;
@@ -417,7 +433,8 @@ function buildFloorLevel(
     tvScreen: THREE.Material;
   },
   trackG: <T extends THREE.BufferGeometry>(g: T) => T,
-  trackM: <T extends THREE.Material>(m: T) => T
+  trackM: <T extends THREE.Material>(m: T) => T,
+  showTerrace = false
 ): THREE.Group {
   const group = new THREE.Group();
   const extW = plan.baseExteriorW;
@@ -464,9 +481,16 @@ function buildFloorLevel(
           addBox(toX(p.x + p.w / 2), -slabT / 2, toZ(p.y + p.h / 2), p.w, slabT, p.h, mats.slabEdge, true);
         }
       }
-      // Guardrail along open stairwell edge (south side stays open for arrival step)
-      addBox(toX(sr.x + sr.w / 2), 0.45, toZ(sr.y + 0.03), sr.w - 0.1, 0.9, 0.05, mats.woodDark, false);
-      addBox(toX(sr.x + 0.03), 0.45, toZ(sr.y + sr.h / 2), 0.05, 0.9, sr.h - 0.1, mats.woodDark, false);
+      // Guardrail along open stairwell edges (when winders are south, arrival lane is east half of north edge;
+      // guard the west half directly above the descending start risers so nobody can step into the opening!)
+      const isSouthWinder = sr.y + sr.h >= plan.baseOuterWallM + plan.innerH - 0.05;
+      if (isSouthWinder) {
+        addBox(toX(sr.x + sr.w * 0.25), 0.45, toZ(sr.y + 0.03), sr.w * 0.5, 0.9, 0.05, mats.woodDark, false);
+        addBox(toX(sr.x + sr.w - 0.03), 0.45, toZ(sr.y + sr.h / 2), 0.05, 0.9, sr.h - 0.1, mats.woodDark, false);
+      } else {
+        addBox(toX(sr.x + sr.w / 2), 0.45, toZ(sr.y + 0.03), sr.w - 0.1, 0.9, 0.05, mats.woodDark, false);
+        addBox(toX(sr.x + 0.03), 0.45, toZ(sr.y + sr.h / 2), 0.05, 0.9, sr.h - 0.1, mats.woodDark, false);
+      }
     } else {
       addBox(0, -slabT / 2, 0, extW, slabT, extH, mats.slabEdge, true);
     }
@@ -516,6 +540,21 @@ function buildFloorLevel(
         out.push({ start: door.y, end: door.y + door.width, sillY: 0, headY: 2.1, kind: 'door', isExterior: true });
       } else if (side === 'e' && door.orientation === 'v' && door.x > extW - 0.45) {
         out.push({ start: door.y, end: door.y + door.width, sillY: 0, headY: 2.1, kind: 'door', isExterior: true });
+      }
+    }
+    // Punched real glazed patio door onto the Phase-2 add-on terrace when enabled
+    if (showTerrace && !isFloor2) {
+      const terrace = TERRACE_SPECS[plan.id];
+      const matchSide = (side === 'n' && terrace.side === 'north') || (side === 's' && terrace.side === 'south');
+      if (matchSide) {
+        out.push({
+          start: terrace.door.x,
+          end: terrace.door.x + terrace.door.width,
+          sillY: 0,
+          headY: 2.1,
+          kind: 'patio_door',
+          isExterior: true,
+        });
       }
     }
     return out;
@@ -656,38 +695,64 @@ function buildFloorLevel(
     const stairRoom = floor.rooms.find((r) => r.category === 'stair');
     if (stairRoom) {
       const sr = stairRoom.rect;
+      const isSouthWinder = sr.y + sr.h >= plan.baseOuterWallM + plan.innerH - 0.05;
+      const stairPivot = new THREE.Group();
+      stairPivot.position.set(toX(sr.x + sr.w / 2), 0, toZ(sr.y + sr.h / 2));
+      if (isSouthWinder) {
+        stairPivot.rotation.y = Math.PI;
+      }
+      group.add(stairPivot);
+
+      const addStairBox = (
+        lx: number,
+        ly: number,
+        lz: number,
+        w: number,
+        h: number,
+        d: number,
+        mat: THREE.Material
+      ) => {
+        const mesh = new THREE.Mesh(trackG(new THREE.BoxGeometry(w, h, d)), mat);
+        mesh.position.set(lx, ly, lz);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        stairPivot.add(mesh);
+        return mesh;
+      };
+
       const totalRise = DOUBLE_SECTION_SPEC.floorToFloorM; // 2.98 m
       const steps = 17;
       const stepRise = totalRise / steps;
-      const flightW = 0.72;
-      const turnH = 0.74;
-      const straightLen = sr.h - turnH - 0.08;
+      const flightW = 0.78;
+      const turnH = 0.8;
+      const straightLen = sr.h - turnH - 0.04;
       const stepD = straightLen / 5;
+      const halfW = sr.w / 2;
+      const halfH = sr.h / 2;
 
       // Right flight UP (6 risers)
       for (let i = 0; i < 6; i++) {
         const yTop = (i + 1) * stepRise;
-        const zCenter = sr.y + sr.h - 0.08 - (i + 0.5) * stepD;
-        addBox(toX(sr.x + sr.w - 0.08 - flightW / 2), yTop / 2, toZ(zCenter), flightW, yTop, stepD * 0.96, mats.woodDark, true);
+        const zLocal = halfH - 0.04 - (i + 0.5) * stepD;
+        addStairBox(halfW - 0.04 - flightW / 2, yTop / 2, zLocal, flightW, yTop, stepD * 0.96, mats.woodDark);
       }
-      // 5 radial winders turning 180 deg at north end
-      const cx = toX(sr.x + sr.w / 2);
-      const cz = toZ(sr.y + turnH * 0.55);
+      // 5 radial winders turning 180 deg at local north end
+      const cz = -halfH + turnH * 0.55;
       for (let i = 0; i < 5; i++) {
         const stepIdx = 6 + i;
         const yTop = (stepIdx + 1) * stepRise;
         const angle = -Math.PI * 0.1 + (i / 4) * (-Math.PI * 0.8);
-        const rx = cx + Math.cos(angle) * 0.42;
-        const rz = cz + Math.sin(angle) * 0.34;
-        const winder = addBox(rx, yTop - 0.04, rz, 0.56, 0.08, 0.32, mats.woodDark, true);
+        const rx = Math.cos(angle) * 0.44;
+        const rz = cz + Math.sin(angle) * 0.36;
+        const winder = addStairBox(rx, yTop - 0.04, rz, 0.58, 0.08, 0.32, mats.woodDark);
         winder.rotation.y = -angle;
       }
-      // Left flight UP arriving flush at F2 south landing edge (6 risers)
+      // Left flight UP arriving flush at F2 landing edge (6 risers)
       for (let i = 0; i < 6; i++) {
         const stepIdx = 11 + i;
         const yTop = (stepIdx + 1) * stepRise;
-        const zCenter = sr.y + turnH + (i + 0.5) * stepD;
-        addBox(toX(sr.x + 0.08 + flightW / 2), yTop - 0.04, toZ(zCenter), flightW, 0.08, stepD * 0.96, mats.woodDark, true);
+        const zLocal = -halfH + turnH + (i + 0.5) * stepD;
+        addStairBox(-halfW + 0.04 + flightW / 2, yTop - 0.04, zLocal, flightW, 0.08, stepD * 0.96, mats.woodDark);
       }
     }
   }
@@ -834,7 +899,8 @@ function buildFloorLevel(
 export function buildHouse3D(
   plan: HousePlanDef,
   wallSystemId: WallSystemId,
-  maxAnisotropy: number
+  maxAnisotropy: number,
+  showTerrace = false
 ): BuiltHouseRig {
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -998,7 +1064,11 @@ export function buildHouse3D(
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const px = -extW / 2 + 0.25 + (c / (cols - 1)) * (extW - 0.5);
-      const pz = -extH / 2 + 0.25 + (r / (rows - 1)) * (extH - 0.5);
+      // Align middle pile row of 2-story plans directly beneath the central load-bearing wall centerline (y = 2.81 m)
+      const pz =
+        isTwoStory && rows === 3 && r === 1
+          ? -extH / 2 + 2.81
+          : -extH / 2 + 0.25 + (r / (rows - 1)) * (extH - 0.5);
       dummy.position.set(px, (pileH - 0.04) / 2, pz);
       dummy.scale.set(1, 1, 1);
       dummy.rotation.set(0, 0, 0);
@@ -1206,7 +1276,7 @@ export function buildHouse3D(
   }
 
   // ── 3. Floor 1 ───────────────────────────────────────────────────────
-  const floor1Group = buildFloorLevel(plan, plan.floors[0], wallT, ceilingH, false, mats, trackG, trackM);
+  const floor1Group = buildFloorLevel(plan, plan.floors[0], wallT, ceilingH, false, mats, trackG, trackM, showTerrace);
   floor1Group.position.y = f1FloorY;
   root.add(floor1Group);
 
@@ -1258,12 +1328,182 @@ export function buildHouse3D(
   }
   root.add(roofGroup);
 
+  // ── 6. Optional Phase-2 add-on terrace (independent screw piles + canopy + furniture) ──
+  const terraceGroup = new THREE.Group();
+  const terrace = TERRACE_SPECS[plan.id];
+  {
+    const dir = terrace.side === 'south' ? 1 : -1;
+    const tW = terrace.width;
+    const tD = terrace.depth;
+    const tX = terrace.x + tW / 2 - extW / 2;
+    const wallZ = dir * (extH / 2);
+    const tZ = wallZ + dir * (tD / 2);
+    const outerZ = wallZ + dir * tD;
+    const deckTopY = f1FloorY - 0.08; // 8 cm step-down below interior floor
+    const deckThickness = 0.06;
+    const rimY = deckTopY - deckThickness - 0.09;
+
+    const addTBox = (
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      mat: THREE.Material,
+      cast = true
+    ) => {
+      const m = new THREE.Mesh(trackG(new THREE.BoxGeometry(w, h, d)), mat);
+      m.position.set(x, y, z);
+      m.castShadow = cast;
+      m.receiveShadow = true;
+      terraceGroup.add(m);
+      return m;
+    };
+
+    // Gravel pad under the add-on terrace
+    addTBox(tX, 0.014, tZ + dir * 0.45, tW + 0.7, 0.028, tD + 1.4, mats.gravel, false);
+
+    // Independent screw piles (outer row + inner house-side row) with steel caps
+    const pileTopY = rimY - 0.09;
+    const pileColGeom = trackG(new THREE.CylinderGeometry(0.055, 0.055, pileTopY, 8));
+    const pileCapGeom = trackG(new THREE.BoxGeometry(0.2, 0.035, 0.2));
+    for (let i = 0; i < terrace.pileCount; i++) {
+      const px = tX - tW / 2 + 0.24 + (i / (terrace.pileCount - 1)) * (tW - 0.48);
+      for (const pz of [outerZ - dir * 0.22, wallZ + dir * 0.24]) {
+        const pile = new THREE.Mesh(pileColGeom, mats.pileSteel);
+        pile.position.set(px, pileTopY / 2, pz);
+        pile.castShadow = true;
+        terraceGroup.add(pile);
+
+        const cap = new THREE.Mesh(pileCapGeom, mats.pileSteel);
+        cap.position.set(px, pileTopY + 0.01, pz);
+        terraceGroup.add(cap);
+      }
+    }
+
+    // Timber deck frame / rim joists
+    addTBox(tX, rimY, tZ, tW, 0.16, tD - 0.08, mats.timberBeam, true);
+
+    // Individual slatted terrace decking boards (running parallel to house facade)
+    const boardPitch = 0.16;
+    const boardCount = Math.floor((tD - 0.04) / boardPitch);
+    const boardW = tW;
+    const boardD = 0.142;
+    const slatGeom = trackG(new THREE.BoxGeometry(boardW, 0.04, boardD));
+    for (let i = 0; i < boardCount; i++) {
+      const bz = wallZ + dir * (0.09 + i * boardPitch);
+      const slat = new THREE.Mesh(slatGeom, mats.woodDark);
+      slat.position.set(tX, deckTopY - 0.02, bz);
+      slat.receiveShadow = true;
+      slat.castShadow = false;
+      terraceGroup.add(slat);
+    }
+
+    // Perimeter dark fascia skirt board around terrace rim
+    addTBox(tX, rimY + 0.04, outerZ - dir * 0.02, tW + 0.04, 0.24, 0.04, mats.fascia, false);
+    addTBox(tX - tW / 2, rimY + 0.04, tZ, 0.04, 0.24, tD, mats.fascia, false);
+    addTBox(tX + tW / 2, rimY + 0.04, tZ, 0.04, 0.24, tD, mats.fascia, false);
+
+    // 3 descending wide steps aligned directly with the glazed terrace door
+    const doorCenterWorldX = terrace.door.x + terrace.door.width / 2 - extW / 2;
+    const stepW = Math.min(1.8, tW * 0.34);
+    const stepX = Math.max(
+      tX - tW / 2 + stepW / 2 + 0.2,
+      Math.min(tX + tW / 2 - stepW / 2 - 0.2, doorCenterWorldX)
+    );
+    for (let s = 0; s < 3; s++) {
+      const sy = Math.max(0.08, deckTopY - (s + 1) * 0.18);
+      const sz = outerZ + dir * (0.16 + s * 0.32);
+      addTBox(stepX, sy - 0.04, sz, stepW, 0.1, 0.32, mats.woodDark, true);
+      addTBox(stepX, sy / 2 - 0.04, sz, stepW - 0.12, Math.max(0.04, sy - 0.04), 0.26, mats.timberBeam, false);
+    }
+
+    // Lean-to standing-seam canopy attached strictly BELOW F2 window line / main eave
+    const canopyW = tW + 0.28;
+    const canopyD = tD + 0.18;
+    const pitchDeg = isTwoStory ? 10 : 8;
+    const pitchRad = (pitchDeg * Math.PI) / 180;
+    const wallAttachY = isTwoStory ? f1FloorY + 2.66 : f1FloorY + 2.48;
+    const eaveDrop = canopyD * Math.tan(pitchRad);
+    const frontBeamY = wallAttachY - eaveDrop - 0.07;
+    const postH = frontBeamY - deckTopY;
+    const postCount = Math.min(4, Math.max(3, terrace.pileCount - 1));
+
+    // Support posts + steel base shoes + knee braces
+    for (let i = 0; i < postCount; i++) {
+      const px = tX - tW / 2 + 0.14 + (i / (postCount - 1)) * (tW - 0.28);
+      const pz = outerZ - dir * 0.14;
+      addTBox(px, deckTopY + 0.025, pz, 0.15, 0.05, 0.15, mats.fascia, false);
+      addTBox(px, deckTopY + postH / 2, pz, 0.11, postH, 0.11, mats.fascia, true);
+
+      if (i === 0 || i === postCount - 1) {
+        const s = i === 0 ? 1 : -1;
+        const brace = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.075, 0.56, 0.075)), mats.fascia);
+        brace.position.set(px + s * 0.2, deckTopY + postH - 0.22, pz);
+        brace.rotation.z = s * (-Math.PI / 4);
+        terraceGroup.add(brace);
+      }
+    }
+
+    // Header beam & wall ledger
+    addTBox(tX, frontBeamY, outerZ - dir * 0.14, tW + 0.08, 0.14, 0.12, mats.fascia, true);
+    addTBox(tX, wallAttachY - 0.06, wallZ + dir * 0.04, canopyW, 0.12, 0.08, mats.fascia, false);
+
+    // Sloped standing-seam canopy roof + timber soffit underneath
+    const slopeLen = canopyD / Math.cos(pitchRad);
+    const canopyMidY = wallAttachY - eaveDrop / 2;
+    const canopyZ = wallZ + dir * (canopyD / 2 - 0.04);
+    const roofTiltX = dir * pitchRad;
+
+    const cRoof = new THREE.Mesh(trackG(new THREE.BoxGeometry(canopyW, 0.08, slopeLen)), mats.roof);
+    cRoof.position.set(tX, canopyMidY + 0.04, canopyZ);
+    cRoof.rotation.x = roofTiltX;
+    cRoof.castShadow = true;
+    cRoof.receiveShadow = true;
+    terraceGroup.add(cRoof);
+
+    const cSoffit = new THREE.Mesh(
+      trackG(new THREE.BoxGeometry(canopyW - 0.08, 0.04, slopeLen - 0.06)),
+      mats.woodDark
+    );
+    cSoffit.position.set(tX, canopyMidY - 0.02, canopyZ);
+    cSoffit.rotation.x = roofTiltX;
+    terraceGroup.add(cSoffit);
+
+    addTBox(tX, wallAttachY - eaveDrop + 0.01, wallZ + dir * (canopyD - 0.04), canopyW + 0.04, 0.14, 0.05, mats.fascia, false);
+    for (const side of [-1, 1]) {
+      const barge = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.05, 0.13, slopeLen + 0.02)), mats.fascia);
+      barge.position.set(tX + side * (canopyW / 2), canopyMidY + 0.02, canopyZ);
+      barge.rotation.x = roofTiltX;
+      terraceGroup.add(barge);
+    }
+
+    // Outdoor dining table + 2 benches placed strictly opposite the terrace door lane
+    const doorOnEast = terrace.door.x + terrace.door.width / 2 >= terrace.x + tW / 2;
+    const tableX = doorOnEast ? tX - tW / 2 + 1.25 : tX + tW / 2 - 1.25;
+    const tableZ = tZ;
+    addTBox(tableX, deckTopY + 0.74, tableZ, 1.8, 0.05, 0.84, mats.woodDark, true);
+    for (const lx of [-0.72, 0.72]) {
+      addTBox(tableX + lx, deckTopY + 0.36, tableZ, 0.06, 0.72, 0.74, mats.frame, true);
+    }
+    for (const bzSign of [-1, 1]) {
+      const benchZ = tableZ + bzSign * 0.64;
+      addTBox(tableX, deckTopY + 0.44, benchZ, 1.6, 0.045, 0.32, mats.woodDark, true);
+      for (const lx of [-0.6, 0.6]) {
+        addTBox(tableX + lx, deckTopY + 0.22, benchZ, 0.05, 0.44, 0.26, mats.frame, false);
+      }
+    }
+  }
+  root.add(terraceGroup);
+
   return {
     root,
     floor1Group,
     floor2Group,
     roofGroup,
     plinthGroup,
+    terraceGroup,
     floor2BaseY,
     roofBaseY,
     dispose: () => {

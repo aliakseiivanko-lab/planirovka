@@ -109,34 +109,47 @@ function drawWardrobe(w: Rect, vertical = false) {
   );
 }
 
-function drawStair(x: number, y: number, w: number, h: number, isFloor2: boolean) {
+function drawStair(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  isFloor2: boolean,
+  winderSide: 'north' | 'south' = 'north'
+) {
   const straightTreads = 5;
-  const gap = 0.08;
-  const flightW = (w - 0.12 - gap) / 2;
-  const midLeft = x + 0.06 + flightW;
+  const gap = 0.12;
+  const flightW = (w - 0.08 - gap) / 2;
+  const midLeft = x + 0.04 + flightW;
   const midRight = midLeft + gap;
-  const turnH = 0.74;
+  const turnH = 0.8;
   const flightTop = y + turnH;
-  const flightH = h - turnH - 0.06;
+  const flightH = h - turnH - 0.03;
   const stepH = flightH / straightTreads;
   const treads = Array.from({ length: straightTreads }, (_, i) => i);
   const centerTurnX = x + w / 2;
   const centerTurnY = flightTop;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
 
   return (
-    <g pointerEvents="none" opacity={0.92}>
-      <rect x={x + 0.06} y={y + 0.05} width={w - 0.12} height={h - 0.1} fill={FILL_SOFT} stroke={STROKE} strokeWidth={SW} />
-      <line x1={midLeft} y1={flightTop} x2={midLeft} y2={y + h - 0.05} stroke={STROKE} strokeWidth={SW_THIN} />
-      <line x1={midRight} y1={flightTop} x2={midRight} y2={y + h - 0.05} stroke={STROKE} strokeWidth={SW_THIN} />
-      <line x1={x + 0.06} y1={flightTop} x2={midLeft} y2={flightTop} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
-      <line x1={midRight} y1={flightTop} x2={x + w - 0.06} y2={flightTop} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
-      <line x1={centerTurnX} y1={y + 0.05} x2={centerTurnX} y2={centerTurnY} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
-      <line x1={x + 0.06} y1={y + 0.05} x2={centerTurnX} y2={centerTurnY} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
-      <line x1={x + w - 0.06} y1={y + 0.05} x2={centerTurnX} y2={centerTurnY} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+    <g
+      pointerEvents="none"
+      opacity={0.92}
+      transform={winderSide === 'south' ? `rotate(180 ${cx} ${cy})` : undefined}
+    >
+      <rect x={x + 0.04} y={y + 0.03} width={w - 0.08} height={h - 0.06} fill={FILL_SOFT} stroke={STROKE} strokeWidth={SW} />
+      <line x1={midLeft} y1={flightTop} x2={midLeft} y2={y + h - 0.03} stroke={STROKE} strokeWidth={SW_THIN} />
+      <line x1={midRight} y1={flightTop} x2={midRight} y2={y + h - 0.03} stroke={STROKE} strokeWidth={SW_THIN} />
+      <line x1={x + 0.04} y1={flightTop} x2={midLeft} y2={flightTop} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+      <line x1={midRight} y1={flightTop} x2={x + w - 0.04} y2={flightTop} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+      <line x1={centerTurnX} y1={y + 0.03} x2={centerTurnX} y2={centerTurnY} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+      <line x1={x + 0.04} y1={y + 0.03} x2={centerTurnX} y2={centerTurnY} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+      <line x1={x + w - 0.04} y1={y + 0.03} x2={centerTurnX} y2={centerTurnY} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
       {treads.map((i) => (
         <g key={i}>
-          <line x1={x + 0.06} y1={flightTop + i * stepH} x2={midLeft} y2={flightTop + i * stepH} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
-          <line x1={midRight} y1={flightTop + i * stepH} x2={x + w - 0.06} y2={flightTop + i * stepH} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+          <line x1={x + 0.04} y1={flightTop + i * stepH} x2={midLeft} y2={flightTop + i * stepH} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+          <line x1={midRight} y1={flightTop + i * stepH} x2={x + w - 0.04} y2={flightTop + i * stepH} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
         </g>
       ))}
       <path
@@ -206,8 +219,7 @@ export function CadFurniture({ room, isFloor2 = false }: CadFurnitureProps) {
       const shelf = findFix('s1-study-shelf')!;
       return (
         <g pointerEvents="none" opacity={0.9}>
-          <rect x={sofa.x} y={sofa.y} width={sofa.w} height={sofa.h} rx={0.05} fill={FILL} stroke={STROKE} strokeWidth={SW} />
-          <line x1={sofa.x} y1={sofa.y + sofa.h - 0.18} x2={sofa.x + sofa.w} y2={sofa.y + sofa.h - 0.18} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+          {drawDoubleBed(sofa, false)}
           <rect x={desk.x} y={desk.y} width={desk.w} height={desk.h} fill={FILL} stroke={STROKE} strokeWidth={SW} />
           <rect x={desk.x + desk.w + 0.05} y={desk.y + 0.36} width={0.32} height={0.38} rx={0.07} fill={FILL_SOFT} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
           <rect x={shelf.x} y={shelf.y} width={shelf.w} height={shelf.h} fill={FILL_SOFT} stroke={STROKE} strokeWidth={SW} />
@@ -341,18 +353,29 @@ export function CadFurniture({ room, isFloor2 = false }: CadFurnitureProps) {
     case 'd2-stair':
     case 'u1-stair':
     case 'u2-stair':
-      return drawStair(x, y, w, h, isFloor2);
+      return drawStair(x, y, w, h, isFloor2, 'south');
 
     case 'd1-entry':
     case 'u1-entry': {
       const ward = findFix(`${room.id}-wardrobe`)!;
       const bench = findFix(`${room.id}-bench`)!;
+      const isVerticalWard = ward.h > ward.w;
       return (
         <g pointerEvents="none" opacity={0.92}>
-          <rect x={x + 0.26} y={y + h - 0.3} width={0.72} height={0.22} rx={0.02} fill={FILL_SOFT} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} strokeDasharray="0.06 0.04" />
-          {drawWardrobe(ward)}
+          <rect
+            x={x + w - 0.94}
+            y={y + h - 0.3}
+            width={0.72}
+            height={0.22}
+            rx={0.02}
+            fill={FILL_SOFT}
+            stroke={STROKE_LIGHT}
+            strokeWidth={SW_THIN}
+            strokeDasharray="0.06 0.04"
+          />
+          {drawWardrobe(ward, isVerticalWard)}
           <rect x={bench.x} y={bench.y} width={bench.w} height={bench.h} rx={0.03} fill={FILL} stroke={STROKE} strokeWidth={SW_THIN} />
-          <rect x={bench.x + 0.04} y={bench.y + bench.h - 0.05} width={bench.w - 0.08} height={0.042} fill="#BFDBFE" stroke="#1B4D7E" strokeWidth={0.012} />
+          <rect x={ward.x + 0.03} y={ward.y + ward.h + 0.04} width={0.042} height={Math.max(0.28, bench.h - 0.08)} fill="#BFDBFE" stroke="#1B4D7E" strokeWidth={0.012} />
         </g>
       );
     }
@@ -364,8 +387,7 @@ export function CadFurniture({ room, isFloor2 = false }: CadFurnitureProps) {
       const verticalDesk = desk.h > desk.w;
       return (
         <g pointerEvents="none" opacity={0.9}>
-          <rect x={sofa.x} y={sofa.y} width={sofa.w} height={sofa.h} rx={0.05} fill={FILL} stroke={STROKE} strokeWidth={SW} />
-          <line x1={sofa.x} y1={sofa.y + 0.2} x2={sofa.x + sofa.w} y2={sofa.y + 0.2} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+          {drawDoubleBed(sofa, false)}
           <rect x={desk.x} y={desk.y} width={desk.w} height={desk.h} fill={FILL} stroke={STROKE} strokeWidth={SW} />
           {verticalDesk ? (
             <rect x={desk.x + desk.w + 0.05} y={desk.y + 0.38} width={0.32} height={0.38} rx={0.07} fill={FILL_SOFT} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
@@ -469,12 +491,28 @@ export function CadFurniture({ room, isFloor2 = false }: CadFurnitureProps) {
       const bed = findFix(`${room.id}-bed`)!;
       const desk = findFix(`${room.id}-desk`)!;
       const ward = findFix(`${room.id}-wardrobe`);
+      const bedHoriz = bed.w > bed.h;
+      const deskVert = desk.h > desk.w;
+      const deskOnSouthWall = desk.y + desk.h > y + h * 0.7;
       return (
         <g pointerEvents="none" opacity={0.9}>
-          {drawSingleBed(bed, true)}
+          {drawSingleBed(bed, bedHoriz)}
           <rect x={desk.x} y={desk.y} width={desk.w} height={desk.h} fill={FILL} stroke={STROKE} strokeWidth={SW} />
-          <rect x={desk.x + desk.w + 0.05} y={desk.y + 0.38} width={0.32} height={0.38} rx={0.07} fill={FILL_SOFT} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
-          {ward && drawWardrobe(ward)}
+          {deskVert ? (
+            <rect x={desk.x + desk.w + 0.05} y={desk.y + 0.38} width={0.32} height={0.38} rx={0.07} fill={FILL_SOFT} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+          ) : (
+            <rect
+              x={desk.x + 0.38}
+              y={deskOnSouthWall ? desk.y - 0.37 : desk.y + desk.h + 0.05}
+              width={0.38}
+              height={0.32}
+              rx={0.07}
+              fill={FILL_SOFT}
+              stroke={STROKE_LIGHT}
+              strokeWidth={SW_THIN}
+            />
+          )}
+          {ward && drawWardrobe(ward, ward.h > ward.w)}
         </g>
       );
     }
@@ -520,6 +558,18 @@ export function CadFurniture({ room, isFloor2 = false }: CadFurnitureProps) {
           <circle cx={washer.x + washer.w / 2} cy={washer.y + washer.h / 2} r={0.18} fill={FILL} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
           <rect x={shelf.x} y={shelf.y} width={shelf.w} height={shelf.h} fill={FILL} stroke={STROKE} strokeWidth={SW} />
           <line x1={shelf.x} y1={shelf.y + shelf.h / 2} x2={shelf.x + shelf.w} y2={shelf.y + shelf.h / 2} stroke={STROKE_LIGHT} strokeWidth={SW_THIN} />
+        </g>
+      );
+    }
+
+    case 'd2-storage':
+    case 'u2-storage': {
+      const shelfE = findFix(`${room.id}-shelf-e`)!;
+      const shelfS = findFix(`${room.id}-shelf-s`)!;
+      return (
+        <g pointerEvents="none" opacity={0.9}>
+          {drawWardrobe(shelfE, true)}
+          {drawWardrobe(shelfS, false)}
         </g>
       );
     }
@@ -628,16 +678,6 @@ export function CadFurniture({ room, isFloor2 = false }: CadFurnitureProps) {
           {drawDoubleBed(bed, false)}
           {drawWardrobe(ward)}
           {drawTvUnit(tv, 'west')}
-        </g>
-      );
-    }
-    case 'u2-closet': {
-      const rack = findFix('u2-closet-rack')!;
-      const shelf = findFix('u2-closet-shelf');
-      return (
-        <g pointerEvents="none" opacity={0.9}>
-          {drawWardrobe(rack, true)}
-          {shelf && drawWardrobe(shelf, true)}
         </g>
       );
     }

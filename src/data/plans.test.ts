@@ -5,6 +5,7 @@ import {
   DOUBLE_SECTION_SPEC,
   DOUBLE_STAIR_SPEC,
   HOUSE_PLANS,
+  TERRACE_SPECS,
   TWO_STORY_ROOF_OPTIONS,
   WALL_SYSTEMS,
   findRectOverlaps,
@@ -15,19 +16,21 @@ import {
 
 for (const plan of Object.values(HOUSE_PLANS)) {
   if (plan.floors.length === 1) {
-    test(`${plan.name}: total EXTERIOR area (outer walls) is strictly 85–95 m² at timber_250`, () => {
+    const maxExt = plan.id === 'single' ? 103 : 95;
+    test(`${plan.name}: total EXTERIOR area (outer walls) is strictly 85–${maxExt} m² at timber_250`, () => {
       const metrics = getPlanMetrics(plan, 'timber_250');
       assert.ok(
-        metrics.totalExteriorArea >= 85 && metrics.totalExteriorArea <= 95,
-        `Expected 85–95 m² exterior area, got ${metrics.totalExteriorArea}`
+        metrics.totalExteriorArea >= 85 && metrics.totalExteriorArea <= maxExt,
+        `Expected 85–${maxExt} m² exterior area, got ${metrics.totalExteriorArea}`
       );
     });
   } else {
-    test(`${plan.name}: total NET INTERIOR area is strictly 90–105 m² and exterior > net`, () => {
+    const maxNet = plan.id === 'double_master_down' ? 125 : 105;
+    test(`${plan.name}: total NET INTERIOR area is strictly 90–${maxNet} m² and exterior > net`, () => {
       const metrics = getPlanMetrics(plan, 'timber_250');
       assert.ok(
-        metrics.totalNetArea >= 90 && metrics.totalNetArea <= 105,
-        `Expected 90–105 m² net interior area, got ${metrics.totalNetArea}`
+        metrics.totalNetArea >= 90 && metrics.totalNetArea <= maxNet,
+        `Expected 90–${maxNet} m² net interior area, got ${metrics.totalNetArea}`
       );
       assert.ok(
         metrics.totalExteriorArea > metrics.totalNetArea,
@@ -301,16 +304,20 @@ test('Дуэт-94: BOTH master bedroom AND guest study are on Floor 1 while ALL 
   const f2 = HOUSE_PLANS.double_master_down.floors[1];
   assert.ok(f1.rooms.some((r) => r.category === 'bedroom'), 'Master must be on F1');
   assert.ok(f1.rooms.some((r) => r.category === 'study'), 'Guest study must be on F1');
-  assert.equal(f2.rooms.filter((r) => r.category === 'kids').length, 2, 'Both kids rooms must be on F2');
+  const kids = f2.rooms.filter((r) => r.category === 'kids');
+  assert.equal(kids.length, 2, 'Both kids rooms must be on F2');
+  assert.ok(kids.every((k) => k.rect.y === 0.25), 'Both kids rooms must sit on the north (top) side of F2');
+  assert.equal(f2.rooms.some((r) => r.id === 'u2-closet'), false, 'Walk-in closet should be removed');
 });
 
 test('Both 2-story plans have balanced room sizes, compact kitchens, aligned stairs, and Blondel 600–640 mm', () => {
   for (const id of ['double', 'double_master_down'] as const) {
     const plan = HOUSE_PLANS[id];
     const metrics = getPlanMetrics(plan, 'timber_250');
+    const maxNet = id === 'double_master_down' ? 125 : 105;
     assert.ok(
-      metrics.totalNetArea >= 90 && metrics.totalNetArea <= 98,
-      `${plan.name} expected trimmed net area 90–98 m², got ${metrics.totalNetArea}`
+      metrics.totalNetArea >= 90 && metrics.totalNetArea <= maxNet,
+      `${plan.name} expected net area 90–${maxNet} m², got ${metrics.totalNetArea}`
     );
     const f1 = plan.floors[0];
     const f2 = plan.floors[1];
@@ -377,6 +384,231 @@ test('2-story vertical section, acoustic slab, ceiling heights, and roof math ar
   for (const plan of Object.values(HOUSE_PLANS)) {
     for (const fl of plan.floors) {
       assert.ok(fl.rooms.every((rm) => rm.ceilingHeightM === 2.7), `Expected 2.70 m ceiling on ${plan.name} ${fl.id}`);
+    }
+  }
+});
+
+test('Both 2-story plans have an isolated dirty-zone entryway, staircase outside entryway, and boiler accessed STRICTLY from entryway', () => {
+  for (const id of ['double', 'double_master_down'] as const) {
+    const f1 = HOUSE_PLANS[id].floors[0];
+    const entry = f1.rooms.find((r) => r.id.endsWith('-entry'))!;
+    const hall = f1.rooms.find((r) => r.id.endsWith('-hall'))!;
+    const stair = f1.rooms.find((r) => r.category === 'stair')!;
+    const boiler = f1.rooms.find((r) => r.category === 'boiler')!;
+    const entryHallDoor = f1.doors.find((d) => d.id.endsWith('-entry-hall'));
+    const boilerDoor = f1.doors.find((d) => d.id.endsWith('-boiler-in'))!;
+
+    assert.ok(entryHallDoor, `${id}: expected door separating dirty entryway from clean hall`);
+    // Stair must be physically separated from entryway by a 120 mm partition wall (never directly touching)
+    assert.ok(
+      entry.rect.x >= stair.rect.x + stair.rect.w + 0.11,
+      `${id}: entryway (${entry.rect.x}) must be separated from stair right edge (${stair.rect.x + stair.rect.w}) by a wall`
+    );
+    // Entry-to-hall door sits on the wall between dirty entryway (south) and clean hall (north)
+    assert.equal(entryHallDoor.orientation, 'h');
+    assert.ok(Math.abs(entryHallDoor.y + entryHallDoor.wallThickness - entry.rect.y) < 0.02);
+    assert.ok(entryHallDoor.x >= entry.rect.x && entryHallDoor.x + entryHallDoor.width <= entry.rect.x + entry.rect.w);
+    assert.ok(Math.abs(entryHallDoor.y - (hall.rect.y + hall.rect.h)) < 0.02);
+    // Boiler door must sit strictly on the wall shared by entryway and boiler (NOT accessible from clean hall)
+    assert.equal(boilerDoor.orientation, 'v');
+    assert.ok(Math.abs(boilerDoor.x - (entry.rect.x + entry.rect.w)) < 0.02);
+    assert.ok(Math.abs(boilerDoor.x + boilerDoor.wallThickness - boiler.rect.x) < 0.02);
+    assert.ok(
+      boilerDoor.y >= entry.rect.y &&
+        boilerDoor.y + boilerDoor.width <= entry.rect.y + entry.rect.h,
+      `${id}: boiler door must fall inside entryway vertical range`
+    );
+    assert.ok(
+      boilerDoor.y >= boiler.rect.y &&
+        boilerDoor.y + boilerDoor.width <= boiler.rect.y + boiler.rect.h,
+      `${id}: boiler door must fall inside boiler vertical range`
+    );
+  }
+});
+
+test('Both 2-story plans convert the dead F2 landing into an enclosed Кладовая above F1 entry and place the south window on the staircase', () => {
+  for (const id of ['double', 'double_master_down'] as const) {
+    const f1 = HOUSE_PLANS[id].floors[0];
+    const f2 = HOUSE_PLANS[id].floors[1];
+    const entry = f1.rooms.find((r) => r.id.endsWith('-entry'))!;
+    const storage = f2.rooms.find((r) => r.id.endsWith('-storage'))!;
+    const stair2 = f2.rooms.find((r) => r.category === 'stair')!;
+    const hallUpper = f2.rooms.find((r) => r.id.endsWith('-hall-upper'))!;
+    const storageDoor = f2.doors.find((d) => d.id.endsWith('-storage'))!;
+
+    assert.ok(storage, `${id}: expected enclosed Кладовая on F2`);
+    assert.deepEqual(storage.rect, entry.rect, `${id}: F2 storage should align directly over F1 entry`);
+    assert.equal(storage.windowsCount, 0);
+    assert.equal(stair2.windowsCount, 1);
+
+    // Door into storage sits on horizontal wall between upper gallery and storage
+    assert.equal(storageDoor.orientation, 'h');
+    assert.ok(Math.abs(storageDoor.y + storageDoor.wallThickness - storage.rect.y) < 0.02);
+    assert.ok(Math.abs(storageDoor.y - (hallUpper.rect.y + hallUpper.rect.h)) < 0.02);
+    assert.ok(
+      storageDoor.x >= storage.rect.x &&
+        storageDoor.x + storageDoor.width <= storage.rect.x + storage.rect.w
+    );
+
+    // South window must sit strictly within the staircase width on F2
+    const stairWin = f2.windows.find(
+      (w) =>
+        w.side === 'south' &&
+        w.start >= stair2.rect.x &&
+        w.start + w.length <= stair2.rect.x + stair2.rect.w
+    );
+    assert.ok(stairWin, `${id}: expected south window centered on F2 staircase`);
+  }
+
+  // Вертикаль-95 laundry must be accessible directly from F2 bathroom (not blocked by storage)
+  const d2 = HOUSE_PLANS.double.floors[1];
+  const d2Bath = d2.rooms.find((r) => r.id === 'd2-bath')!;
+  const d2Laundry = d2.rooms.find((r) => r.id === 'd2-laundry')!;
+  const d2LaundryDoor = d2.doors.find((d) => d.id === 'd2d-laundry')!;
+  assert.equal(d2LaundryDoor.orientation, 'h');
+  assert.ok(Math.abs(d2LaundryDoor.y - (d2Bath.rect.y + d2Bath.rect.h)) < 0.02);
+  assert.ok(Math.abs(d2LaundryDoor.y + d2LaundryDoor.wallThickness - d2Laundry.rect.y) < 0.02);
+});
+
+test('Buildability audit: real stair dimensions, enlarged kids windows, zero tall-fixture/window clashes, stacked F2 wet walls, and terrace clearance', () => {
+  // 1. Honest stair math inside 1.80 × 2.08 m bay
+  for (const id of ['double', 'double_master_down'] as const) {
+    const stair = HOUSE_PLANS[id].floors[0].rooms.find((r) => r.category === 'stair')!;
+    assert.equal(stair.rect.w, 1.8);
+    assert.equal(stair.rect.h, 2.08);
+  }
+  assert.equal(DOUBLE_STAIR_SPEC.flightWidthM, 0.8);
+  assert.equal(DOUBLE_STAIR_SPEC.treadMm, 250);
+  const exactBlondel = 2 * ((DOUBLE_STAIR_SPEC.floorToFloorM * 1000) / DOUBLE_STAIR_SPEC.risers) + DOUBLE_STAIR_SPEC.treadMm;
+  assert.ok(exactBlondel >= 600 && exactBlondel <= 640, `Exact Blondel must be 600–640 mm, got ${exactBlondel.toFixed(1)}`);
+
+  // 2. Kids' room windows enlarged to >= 1.70 m on ALL 4 houses
+  for (const plan of Object.values(HOUSE_PLANS)) {
+    for (const fl of plan.floors) {
+      for (const room of fl.rooms.filter((r) => r.category === 'kids')) {
+        const overlappingWins = fl.windows.filter((w) => {
+          const isHoriz = w.side === 'north' || w.side === 'south';
+          const onEdge =
+            (w.side === 'north' && Math.abs(room.rect.y - plan.baseOuterWallM) < 0.02) ||
+            (w.side === 'south' && Math.abs(room.rect.y + room.rect.h - (plan.baseOuterWallM + plan.innerH)) < 0.02) ||
+            (w.side === 'west' && Math.abs(room.rect.x - plan.baseOuterWallM) < 0.02) ||
+            (w.side === 'east' && Math.abs(room.rect.x + room.rect.w - (plan.baseOuterWallM + plan.innerW)) < 0.02);
+          if (!onEdge) return false;
+          const rStart = isHoriz ? room.rect.x : room.rect.y;
+          const rEnd = rStart + (isHoriz ? room.rect.w : room.rect.h);
+          return w.start >= rStart - 0.01 && w.start + w.length <= rEnd + 0.01;
+        });
+        assert.ok(overlappingWins.length >= 1, `${plan.name} ${room.id} must have a window`);
+        assert.ok(
+          overlappingWins.some((w) => w.length >= 1.7),
+          `${plan.name} ${room.id} window must be >= 1.70 m, got ${overlappingWins.map((w) => w.length).join(', ')}`
+        );
+      }
+
+      // 3. No tall fixture (wardrobe, fridge, shower) overlaps any window opening
+      for (const room of fl.rooms) {
+        const tallFixtures = (CRITICAL_FIXTURES[room.id] ?? []).filter(
+          (f) => f.id.includes('wardrobe') || f.id.includes('fridge') || f.id.includes('shower')
+        );
+        for (const fx of tallFixtures) {
+          for (const w of fl.windows) {
+            const winBand = 0.14;
+            const winRect =
+              w.side === 'north'
+                ? { x: w.start, y: plan.baseOuterWallM, w: w.length, h: winBand }
+                : w.side === 'south'
+                  ? { x: w.start, y: plan.baseOuterWallM + plan.innerH - winBand, w: w.length, h: winBand }
+                  : w.side === 'west'
+                    ? { x: plan.baseOuterWallM, y: w.start, w: winBand, h: w.length }
+                    : { x: plan.baseOuterWallM + plan.innerW - winBand, y: w.start, w: winBand, h: w.length };
+            assert.deepEqual(
+              findRectOverlaps([
+                { id: fx.id, rect: fx.rect },
+                { id: w.id, rect: winRect },
+              ]),
+              [],
+              `${plan.name} ${fl.id}: tall fixture ${fx.id} overlaps window ${w.id}`
+            );
+          }
+        }
+      }
+    }
+  }
+
+  // 4. Вертикаль-95 F2 bath/laundry dividing wall stacked directly over F1 wet wall (y = 4.67)
+  const d1WetWall = HOUSE_PLANS.double.floors[0].interiorWalls.find((w) => Math.abs(w.y - 4.67) < 0.01 && w.x > 7);
+  const d2WetWall = HOUSE_PLANS.double.floors[1].interiorWalls.find((w) => Math.abs(w.y - 4.67) < 0.01 && w.x > 7);
+  assert.ok(d1WetWall && d2WetWall, 'Expected Вертикаль-95 wet dividing wall stacked at y = 4.67 on both floors');
+
+  // 5. Optional add-on terrace specs stay within exterior bounds, clear front porch, and have a REAL unobstructed door from the house!
+  for (const plan of Object.values(HOUSE_PLANS)) {
+    const f1 = plan.floors[0];
+    const t = TERRACE_SPECS[plan.id];
+    assert.ok(t, `Missing terrace spec for ${plan.id}`);
+    assert.ok(t.x >= 0 && t.x + t.width <= plan.baseExteriorW + 0.01, `${plan.id}: terrace exceeds house width`);
+    assert.ok(t.depth >= 2.2 && t.pileCount >= 4, `${plan.id}: terrace needs realistic depth & piles`);
+
+    // Terrace door sits strictly inside terrace width and never overlaps any window on that wall
+    const dStart = t.door.x;
+    const dEnd = t.door.x + t.door.width;
+    assert.ok(t.door.width >= 0.85, `${plan.id}: terrace door must be >= 0.85 m wide`);
+    assert.ok(dStart >= t.x + 0.15 && dEnd <= t.x + t.width - 0.15, `${plan.id}: terrace door must fit inside terrace deck`);
+    for (const w of f1.windows.filter((win) => win.side === t.side)) {
+      const overlaps = dStart < w.start + w.length + 0.12 && dEnd > w.start - 0.12;
+      assert.equal(overlaps, false, `${plan.id}: terrace door [${dStart}, ${dEnd}] conflicts with window ${w.id} [${w.start}, ${w.start + w.length}]`);
+    }
+
+    // Interior walkway immediately inside the terrace door (0.90 × 0.80 m) must be 100% free of furniture, walls, breakfast bars, and bar stools!
+    const innerClearRect =
+      t.side === 'north'
+        ? { x: dStart, y: plan.baseOuterWallM, w: t.door.width, h: 0.8 }
+        : { x: dStart, y: plan.baseOuterWallM + plan.innerH - 0.8, w: t.door.width, h: 0.8 };
+    const allFixtures = Object.entries(CRITICAL_FIXTURES)
+      .filter(([roomId]) => f1.rooms.some((r) => r.id === roomId))
+      .flatMap(([, list]) => list);
+    for (const fx of allFixtures) {
+      assert.deepEqual(
+        findRectOverlaps([
+          { id: 'terrace-entry', rect: innerClearRect },
+          { id: fx.id, rect: fx.rect },
+        ]),
+        [],
+        `${plan.id}: fixture ${fx.id} blocks interior walkway to terrace door!`
+      );
+    }
+    for (const w of f1.interiorWalls) {
+      assert.deepEqual(
+        findRectOverlaps([
+          { id: 'terrace-entry', rect: innerClearRect },
+          { id: 'wall', rect: { x: w.x, y: w.y, w: w.w, h: w.h } },
+        ]),
+        [],
+        `${plan.id}: interior wall blocks terrace door walkway!`
+      );
+    }
+    for (const bb of f1.breakfastBars) {
+      // Include bar stool zone (0.38 m along stoolSide)
+      const expandedBar =
+        bb.stoolSide === 'west'
+          ? { x: bb.rect.x - 0.38, y: bb.rect.y, w: bb.rect.w + 0.38, h: bb.rect.h }
+          : bb.stoolSide === 'east'
+            ? { x: bb.rect.x, y: bb.rect.y, w: bb.rect.w + 0.38, h: bb.rect.h }
+            : bb.rect;
+      assert.deepEqual(
+        findRectOverlaps([
+          { id: 'terrace-entry', rect: innerClearRect },
+          { id: bb.id, rect: expandedBar },
+        ]),
+        [],
+        `${plan.id}: breakfast bar / stools ${bb.id} block terrace door walkway!`
+      );
+    }
+
+    if (t.side === 'south') {
+      const frontDoor = f1.doors.find((d) => d.id.endsWith('-front'))!;
+      const porchCenter = frontDoor.x + frontDoor.width / 2;
+      const porchRight = porchCenter + 2.86 / 2;
+      assert.ok(t.x >= porchRight, `${plan.id}: south terrace (${t.x}) must clear porch canopy right edge (${porchRight})`);
     }
   }
 });

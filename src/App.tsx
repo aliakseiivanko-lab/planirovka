@@ -4,6 +4,7 @@ import {
   DOUBLE_STAIR_SPEC,
   HOUSE_PLANS,
   PLAN_ORDER,
+  TERRACE_SPECS,
   WALL_SYSTEMS,
   formatArea,
   formatAreaShort,
@@ -38,9 +39,12 @@ export default function App() {
   const [showFurniture, setShowFurniture] = useState<boolean>(true);
   const [showDimensions, setShowDimensions] = useState<boolean>(true);
   const [showWallSpecs, setShowWallSpecs] = useState<boolean>(false);
+  const [showTerrace, setShowTerrace] = useState<boolean>(false);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>('s1-living');
 
   const plan = HOUSE_PLANS[variant];
+  const terrace = TERRACE_SPECS[variant];
+  const terraceArea = terrace.width * terrace.depth;
   const wallSystem = WALL_SYSTEMS[wallSystemId];
   const metrics = useMemo(() => getPlanMetrics(plan, wallSystemId), [plan, wallSystemId]);
   const isTwoStory = plan.floors.length === 2;
@@ -131,7 +135,7 @@ export default function App() {
                   Каркасный дом на сваях · {plan.shortTag} · {plan.masterSeparationNote}
                 </p>
                 <h1 className="text-3xl sm:text-4xl lg:text-[40px] font-semibold tracking-tight leading-[1.12] text-[#171C22] text-balance">
-                  Каркасные дома: 1 этаж 93–94 м² наруж., 2 этажа 94–95 м² внутри
+                  Каркасные дома: 1 этаж 94–102 м² наруж., 2 этажа 104–121 м² внутри
                 </h1>
                 <p className="mt-4 text-base leading-relaxed text-[#475569] max-w-[56ch]">
                   {plan.summary}
@@ -248,6 +252,8 @@ export default function App() {
           <House3DViewer
             variant={variant}
             wallSystemId={wallSystemId}
+            showTerrace={showTerrace}
+            onToggleTerrace={setShowTerrace}
             onSelectVariant={handleVariantChange}
           />
         </Suspense>
@@ -347,6 +353,23 @@ export default function App() {
                   <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                   Подписи стен
                 </button>
+
+                <label
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer select-none ${
+                    showTerrace
+                      ? 'bg-[#E6EFF8] border-[#1B4D7E] text-[#1B4D7E]'
+                      : 'bg-white border-[#E2E8F0] text-[#475569] hover:text-[#171C22]'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={showTerrace}
+                    onChange={(e) => setShowTerrace(e.target.checked)}
+                    data-testid="toggle-terrace-checkbox"
+                    className="w-3.5 h-3.5 accent-[#1B4D7E] cursor-pointer"
+                  />
+                  <span>+ Терраса ({terraceArea.toFixed(1).replace('.', ',')} м²)</span>
+                </label>
               </div>
 
               {/* Wall thickness selector */}
@@ -417,6 +440,7 @@ export default function App() {
                         showFurniture={showFurniture}
                         showDimensions={showDimensions}
                         showWallSpecs={showWallSpecs}
+                        showTerrace={showTerrace}
                         compact={visibleFloors.length === 2}
                       />
                     </div>
@@ -450,6 +474,12 @@ export default function App() {
                   <span className="w-4 h-2.5 border border-dashed border-[#1B4D7E] bg-[#F1F5F9] inline-block" aria-hidden="true" />
                   Навес крыльца
                 </span>
+                {showTerrace && (
+                  <span className="inline-flex items-center gap-2 text-[#1B4D7E] font-medium">
+                    <span className="w-4 h-2.5 border border-dashed border-[#1B4D7E] bg-[#F5EFE6] inline-block" aria-hidden="true" />
+                    Терраса (опция): {terrace.note}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -538,10 +568,11 @@ export default function App() {
                 01. Габариты 1F/2F и свайное поле
               </h3>
               <p className="text-sm leading-relaxed text-[#475569]">
-                Одноэтажные проекты сохранены в контуре 93,5–93,6 м² <strong>по наружным стенам</strong>{' '}
-                (20 свай). Оба двухэтажных дома — рациональные <strong>94,3–94,6 м² чистой площади внутри</strong>{' '}
-                (15 свай 5×3). Свайный фундамент зашит вентилируемым цоколем с продухами, а над
-                входным крыльцом предусмотрен навес (котельная без лишней двери на улицу). Текущий выбор ({wallSystem.label}):{' '}
+                Одноэтажные проекты: <strong>93,6–102,0 м² по наружным стенам</strong>{' '}
+                (20 свай; в «Горизонте-93» увеличены спальня, гостиная и гостевой кабинет на 2 спальных места). Двухэтажные дома —{' '}
+                <strong>103,6–121,3 м² чистой площади внутри</strong> (15 свай 5×3; в «Дуэте-94» увеличена кухня-гостиная до 19,1 м², обе детские по 13,9 м² расположены на северной стороне с окнами 2,1 м, расширены ванная 1-го этажа и гостевая для двоих, на 2-м этаже — кладовая и окно 1,2 м на лестнице).
+                Свайный фундамент зашит вентилируемым цоколем с продухами, а над
+                входным крыльцом предусмотрен навес (котельная без лишней двери на улицу). Во всех 4 проектах можно галкой добавить достраиваемую террасу на отдельных сваях. Текущий выбор ({wallSystem.label}):{' '}
                 {wallSystem.summary}
               </p>
             </div>
@@ -554,10 +585,10 @@ export default function App() {
                 Во всех четырёх домах чистые потолки — <strong>2,70 м</strong> (полный 2-й этаж без скосов),
                 реальное акустическое перекрытие — <strong>0,28 м</strong> (лаги 50×200 мм на пролётах 2,50 и 3,08 м).
                 Холодная вальмовая крыша 20° даёт конёк <strong>7,61 м</strong> от земли (у мансарды 35° — 7,45 м,
-                но теряется по 0,71 м вдоль стен). Лестница: {DOUBLE_STAIR_SPEC.risers} ступеней (
+                но теряется по 0,71 м вдоль стен). Лестница 1,80×2,08 м: {DOUBLE_STAIR_SPEC.risers} ступеней (
                 {DOUBLE_STAIR_SPEC.riserMm}×{DOUBLE_STAIR_SPEC.treadMm} мм,{' '}
                 {String(DOUBLE_STAIR_SPEC.slopeDeg).replace('.', ',')}°, Блондель {DOUBLE_STAIR_SPEC.blondelMm} мм,
-                проход ≥ 2,70 м).
+                ширина марша {DOUBLE_STAIR_SPEC.flightWidthM.toFixed(2).replace('.', ',')} м, проход ≥ 2,70 м).
               </p>
             </div>
 
@@ -567,9 +598,9 @@ export default function App() {
               </h3>
               <p className="text-sm leading-relaxed text-[#475569]">
                 В <strong>Поляне-94</strong> (1 этаж) между родительской и детскими крыльями 5,88 м
-                буфера. В <strong>Вертикали-95</strong> (2 этажа) спальня 13,0 м² отделена от детских
+                буфера. В <strong>Вертикали-95</strong> (2 этажа) спальня 13,8 м² отделена от детских
                 шкафом-буфером 48 см, а в <strong>Дуэте-94</strong> на 1-м этаже размещены{' '}
-                <strong>и спальня родителей (11,1 м²), и гостевая (6,3 м²)</strong> — дети наверху.
+                <strong>и спальня родителей (12,6 м²), и гостевая (8,5 м²)</strong> — дети наверху.
               </p>
             </div>
           </div>
@@ -579,7 +610,7 @@ export default function App() {
       <footer className="border-t border-[#DDE2E7] bg-white no-print">
         <div className="max-w-[1360px] mx-auto px-5 md:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#64748B]">
           <div>
-            Линия 90 · 1 эт. 93–94 м² наруж., 2 эт. 94–95 м² внутри (каркас на сваях)
+            Линия 90 · 1 эт. 94–102 м² наруж., 2 эт. 104–121 м² внутри (каркас на сваях)
           </div>
           <div className="flex items-center gap-6">
             <a href="#plans" className="hover:text-[#171C22] transition-colors">Планировки</a>

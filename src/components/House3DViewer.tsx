@@ -13,6 +13,8 @@ type CameraPresetId = 'iso' | 'front' | 'top' | 'back';
 interface House3DViewerProps {
   variant: PlanVariantId;
   wallSystemId: WallSystemId;
+  showTerrace: boolean;
+  onToggleTerrace: (value: boolean) => void;
   onSelectVariant: (id: PlanVariantId) => void;
 }
 
@@ -44,6 +46,8 @@ function getPresetCamera(preset: CameraPresetId, isTwoStory: boolean) {
 export function House3DViewer({
   variant,
   wallSystemId,
+  showTerrace,
+  onToggleTerrace,
   onSelectVariant,
 }: House3DViewerProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -66,6 +70,7 @@ export function House3DViewer({
   const cutawayRef = useRef<CutawayMode>(cutaway);
   const explodeRef = useRef<number>(explode);
   const plinthClosedRef = useRef<boolean>(plinthClosed);
+  const showTerraceRef = useRef<boolean>(showTerrace);
   const camTargetPosRef = useRef<THREE.Vector3 | null>(null);
   const camTargetLookRef = useRef<THREE.Vector3 | null>(null);
   const isSoftwareGlRef = useRef<boolean>(false);
@@ -91,6 +96,10 @@ export function House3DViewer({
       requestRenderRef.current();
     }
   }, [plinthClosed]);
+
+  useEffect(() => {
+    showTerraceRef.current = showTerrace;
+  }, [showTerrace]);
 
   useEffect(() => {
     explodeRef.current = explode;
@@ -324,9 +333,10 @@ export function House3DViewer({
     window.addEventListener('resize', handleResize);
 
     // Build initial house right away
-    const initialRig = buildHouse3D(HOUSE_PLANS[variant], wallSystemId, maxAnisoRef.current);
+    const initialRig = buildHouse3D(HOUSE_PLANS[variant], wallSystemId, maxAnisoRef.current, showTerraceRef.current);
     initialRig.roofGroup.visible = cutawayRef.current === 'full';
     initialRig.plinthGroup.visible = plinthClosedRef.current;
+    initialRig.terraceGroup.visible = showTerraceRef.current;
     if (initialRig.floor2Group) initialRig.floor2Group.visible = cutawayRef.current !== 'f1';
     scene.add(initialRig.root);
     rigRef.current = initialRig;
@@ -353,8 +363,10 @@ export function House3DViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rebuild 3D geometry cleanly whenever plan, wall thickness, or sliding partition changes
+  // Rebuild 3D geometry cleanly whenever plan, wall thickness, or terrace door changes
   const didMountBuildRef = useRef(false);
+  const lastPlanIdRef = useRef(plan.id);
+  const lastWallIdRef = useRef(wallSystemId);
   useEffect(() => {
     if (!didMountBuildRef.current) {
       didMountBuildRef.current = true;
@@ -366,19 +378,26 @@ export function House3DViewer({
       scene.remove(rigRef.current.root);
       rigRef.current.dispose();
     }
-    const nextRig = buildHouse3D(plan, wallSystemId, maxAnisoRef.current);
+    const nextRig = buildHouse3D(plan, wallSystemId, maxAnisoRef.current, showTerrace);
     nextRig.roofGroup.visible = cutawayRef.current === 'full';
     nextRig.plinthGroup.visible = plinthClosedRef.current;
+    nextRig.terraceGroup.visible = showTerrace;
     if (nextRig.floor2Group) {
       nextRig.floor2Group.visible = cutawayRef.current !== 'f1';
     }
     scene.add(nextRig.root);
     rigRef.current = nextRig;
-    const presetTarget = getPresetCamera(cameraPreset, isTwoStory);
-    camTargetPosRef.current = presetTarget.pos;
-    camTargetLookRef.current = presetTarget.target;
+
+    // Only reposition the camera when switching house plans or wall system, not when toggling the terrace door
+    if (lastPlanIdRef.current !== plan.id || lastWallIdRef.current !== wallSystemId) {
+      lastPlanIdRef.current = plan.id;
+      lastWallIdRef.current = wallSystemId;
+      const presetTarget = getPresetCamera(cameraPreset, isTwoStory);
+      camTargetPosRef.current = presetTarget.pos;
+      camTargetLookRef.current = presetTarget.target;
+    }
     requestRenderRef.current();
-  }, [plan, wallSystemId, isTwoStory, cameraPreset]);
+  }, [plan, wallSystemId, isTwoStory, cameraPreset, showTerrace]);
 
   const handlePresetClick = (preset: CameraPresetId) => {
     setCameraPreset(preset);
@@ -404,7 +423,7 @@ export function House3DViewer({
           </p>
         </div>
         <div className="text-xs font-mono tabular-nums text-[#64748B] whitespace-nowrap">
-          {formatMeters(metrics.exteriorW)} × {formatMeters(metrics.exteriorH)} · {plan.pileCount} свай · {isTwoStory ? 'конёк 7,61 м' : 'конёк 5,22 м'}
+          {formatMeters(metrics.exteriorW)} × {formatMeters(metrics.exteriorH)} · {plan.pileCount} свай · {isTwoStory ? 'конёк 7,61 м' : 'конёк 4,88 м'}
         </div>
       </div>
 
@@ -536,6 +555,17 @@ export function House3DViewer({
                 Сваи
               </button>
             </div>
+
+            {/* Optional Phase-2 add-on terrace checkbox */}
+            <label className="inline-flex items-center gap-1.5 px-2 py-1 bg-[#F1F5F9] border border-[#E2E8F0] text-[11px] font-medium text-[#334155] cursor-pointer whitespace-nowrap select-none hover:text-[#171C22]">
+              <input
+                type="checkbox"
+                checked={showTerrace}
+                onChange={(e) => onToggleTerrace(e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#1B4D7E] cursor-pointer"
+              />
+              <span>Терраса</span>
+            </label>
 
             {/* Exploded view slider */}
             <label className="inline-flex items-center gap-1.5 text-[11px] text-[#475569] whitespace-nowrap">

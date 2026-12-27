@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react';
-import { formatAreaShort, formatMeters, getRoomArea } from '../data/plans';
+import { TERRACE_SPECS, formatAreaShort, formatMeters, getRoomArea } from '../data/plans';
 import type { DoorOpening, FloorPlanDef, HousePlanDef, RoomCategory, RoomDef, WindowOpening } from '../types/plan';
 import { CadFurniture } from './CadFurniture';
 
@@ -12,6 +12,7 @@ interface FloorPlanSvgProps {
   showFurniture: boolean;
   showDimensions: boolean;
   showWallSpecs: boolean;
+  showTerrace?: boolean;
   compact?: boolean;
 }
 
@@ -182,6 +183,7 @@ export function FloorPlanSvg({
   showFurniture,
   showDimensions,
   showWallSpecs,
+  showTerrace = false,
   compact = false,
 }: FloorPlanSvgProps) {
   // Base inner clear span starts at (0.4, 0.4)
@@ -196,6 +198,11 @@ export function FloorPlanSvg({
   const outerW = innerW + wallThicknessM * 2;
   const outerH = innerH + wallThicknessM * 2;
 
+  const terrace = showTerrace && floor.level === 1 ? TERRACE_SPECS[plan.id] : null;
+  const hasNorthTerrace = terrace?.side === 'north';
+  const hasSouthTerrace = terrace?.side === 'south';
+  const terraceDepth = terrace?.depth ?? 0;
+
   const hasWestOutwardDoor = floor.doors.some(
     (d) => d.isExterior && d.orientation === 'v' && d.swing === 'left' && d.x <= innerX + 0.01
   );
@@ -208,12 +215,19 @@ export function FloorPlanSvg({
 
   const leftDimOffset = hasWestOutwardDoor ? 1.18 : 0.68;
   const rightDimOffset = hasEastOutwardDoor ? 1.12 : 0.56;
-  const bottomDimOffset = hasSouthOutwardDoor ? 1.72 : 0.56;
+  const topDimOffset = hasNorthTerrace ? terraceDepth + 0.78 : 0.72;
+  const bottomDimOffset = hasSouthTerrace
+    ? Math.max(hasSouthOutwardDoor ? 1.72 : 0.56, terraceDepth + 0.78)
+    : hasSouthOutwardDoor
+      ? 1.72
+      : 0.56;
 
   const padLeft = showDimensions ? (hasWestOutwardDoor ? 1.98 : 1.35) : hasWestOutwardDoor ? 1.3 : 0.65;
   const padRight = showDimensions ? (hasEastOutwardDoor ? 1.98 : 1.5) : hasEastOutwardDoor ? 1.3 : 1.05;
-  const padTop = showDimensions ? 1.35 : 0.6;
-  const padBottom = showDimensions ? (hasSouthOutwardDoor ? 2.52 : 1.45) : hasSouthOutwardDoor ? 1.65 : 1.05;
+  const padTop = (showDimensions ? 1.35 : 0.7) + (hasNorthTerrace ? terraceDepth + 0.65 : 0);
+  const padBottom =
+    (showDimensions ? (hasSouthOutwardDoor ? 2.52 : 1.45) : hasSouthOutwardDoor ? 1.65 : 1.05) +
+    (hasSouthTerrace ? terraceDepth + 0.45 : 0);
 
   const viewX = outerX - padLeft;
   const viewY = outerY - padTop;
@@ -421,6 +435,171 @@ export function FloorPlanSvg({
         })}
       </g>
 
+      {/* Optional Phase-2 add-on terrace (independent screw piles + canopy + REAL outward glazed door + dining table) */}
+      {terrace && (() => {
+        const isNorth = terrace.side === 'north';
+        const tx = terrace.x;
+        const tw = terrace.width;
+        const td = terrace.depth;
+        const ty = isNorth ? outerY - td : outerY + outerH;
+        const area = tw * td;
+        const deckLines = [];
+        for (let dy = 0.22; dy < td - 0.08; dy += 0.22) {
+          deckLines.push(ty + dy);
+        }
+        const piles = Array.from({ length: terrace.pileCount }, (_, i) => {
+          const px = tx + 0.24 + (i / (terrace.pileCount - 1)) * (tw - 0.48);
+          return {
+            px,
+            outerPy: isNorth ? ty + 0.22 : ty + td - 0.22,
+          };
+        });
+        const doorX = terrace.door.x;
+        const doorW = terrace.door.width;
+        const doorCenter = doorX + doorW / 2;
+        const doorOnEast = doorCenter >= tx + tw / 2;
+        const tableCenterX = doorOnEast ? tx + 1.25 : tx + tw - 1.25;
+        const tableX = tableCenterX - 0.9;
+        const tableY = ty + td / 2 - 0.42;
+        const stepW = Math.min(1.8, tw * 0.34);
+        const stepX = Math.max(tx + 0.2, Math.min(tx + tw - stepW - 0.2, doorCenter - stepW / 2));
+        const stepY = isNorth ? ty - 0.28 : ty + td;
+
+        const terraceDoor: DoorOpening = {
+          id: `terrace-door-${plan.id}`,
+          x: doorX,
+          y: isNorth ? outerY : innerY + innerH,
+          orientation: 'h',
+          width: doorW,
+          wallThickness: wallThicknessM,
+          swing: isNorth ? 'up' : 'down',
+          hinge: terrace.door.hinge,
+          isExterior: true,
+        };
+        const labelX = doorOnEast ? tx + 1.25 : tx + tw - 1.25;
+
+        return (
+          <g key={`terrace-${plan.id}`} pointerEvents="none" data-testid="addon-terrace-outline">
+            {/* Deck footprint */}
+            <rect
+              x={tx}
+              y={ty}
+              width={tw}
+              height={td}
+              fill="#F5EFE6"
+              stroke={BLUEPRINT_ACCENT}
+              strokeWidth={0.032}
+              strokeDasharray="0.16 0.09"
+            />
+            {/* Decking board lines */}
+            {deckLines.map((ly, idx) => (
+              <line
+                key={idx}
+                x1={tx + 0.04}
+                y1={ly}
+                x2={tx + tw - 0.04}
+                y2={ly}
+                stroke="#D6C7B2"
+                strokeWidth={0.014}
+              />
+            ))}
+            {/* Independent outer screw piles */}
+            {piles.map((p, idx) => (
+              <g key={idx}>
+                <circle cx={p.px} cy={p.outerPy} r={0.085} fill="#FFFFFF" stroke={BLUEPRINT_ACCENT} strokeWidth={0.025} />
+                <circle cx={p.px} cy={p.outerPy} r={0.032} fill={BLUEPRINT_ACCENT} />
+              </g>
+            ))}
+            {/* Outer steps aligned with the terrace door lane */}
+            <rect
+              x={stepX}
+              y={stepY}
+              width={stepW}
+              height={0.28}
+              fill="#EFE7DA"
+              stroke={BLUEPRINT_ACCENT}
+              strokeWidth={0.02}
+              strokeDasharray="0.1 0.06"
+            />
+            <line
+              x1={stepX}
+              y1={stepY + 0.14}
+              x2={stepX + stepW}
+              y2={stepY + 0.14}
+              stroke="#B6A48E"
+              strokeWidth={0.015}
+            />
+            {/* Outdoor dining table + 2 benches (placed strictly clear of doorway) */}
+            {showFurniture && (
+              <g opacity={0.92}>
+                <rect x={tableX + 0.12} y={tableY - 0.34} width={1.56} height={0.26} rx={0.03} fill="#E7D8C3" stroke="#7C6851" strokeWidth={0.02} />
+                <rect x={tableX + 0.12} y={tableY + 0.92} width={1.56} height={0.26} rx={0.03} fill="#E7D8C3" stroke="#7C6851" strokeWidth={0.02} />
+                <rect x={tableX} y={tableY} width={1.8} height={0.84} rx={0.04} fill="#FFFFFF" stroke="#5A4A3A" strokeWidth={0.026} />
+              </g>
+            )}
+            {/* Real punched glazed exterior door from house onto terrace */}
+            {renderDoor(terraceDoor, wallThicknessM)}
+            {/* Clear directional threshold line & callout right at the real doorway */}
+            <line
+              x1={doorCenter}
+              y1={isNorth ? outerY + wallThicknessM + 0.25 : innerY + innerH - 0.25}
+              x2={doorCenter}
+              y2={isNorth ? outerY - 1.18 : outerY + outerH + 1.18}
+              stroke={BLUEPRINT_ACCENT}
+              strokeWidth={0.024}
+              strokeDasharray="0.08 0.06"
+              opacity={0.75}
+            />
+            <text
+              x={doorCenter}
+              y={isNorth ? outerY - 1.32 : outerY + outerH + 1.32}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={BLUEPRINT_ACCENT}
+              fontFamily="IBM Plex Mono, monospace"
+              fontSize={0.135}
+              fontWeight={600}
+              paintOrder="stroke"
+              stroke="#F5EFE6"
+              strokeWidth={0.08}
+            >
+              ВЫХОД 90 СМ
+            </text>
+            {/* Terrace title & area centered over the dining zone */}
+            <text
+              x={labelX}
+              y={ty + td / 2 - 0.12}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#1E3A5F"
+              fontFamily="Manrope, sans-serif"
+              fontSize={0.19}
+              fontWeight={700}
+              paintOrder="stroke"
+              stroke="#F5EFE6"
+              strokeWidth={0.09}
+            >
+              ТЕРРАСА (достройка)
+            </text>
+            <text
+              x={labelX}
+              y={ty + td / 2 + 0.15}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="#475569"
+              fontFamily="IBM Plex Mono, monospace"
+              fontSize={0.145}
+              fontWeight={600}
+              paintOrder="stroke"
+              stroke="#F5EFE6"
+              strokeWidth={0.08}
+            >
+              {tw.toFixed(1).replace('.', ',')}×{td.toFixed(1).replace('.', ',')} м · {area.toFixed(1).replace('.', ',')} м² · {terrace.pileCount} сваи
+            </text>
+          </g>
+        );
+      })()}
+
       {/* Dashed porch canopy projection */}
       <g pointerEvents="none">
         {floor.doors
@@ -531,14 +710,14 @@ export function FloorPlanSvg({
       {showDimensions && (
         <g pointerEvents="none" fontFamily="IBM Plex Mono, monospace" fill={DIM_COLOR}>
           {/* Top exterior total width */}
-          <line x1={outerX} y1={outerY - 0.72} x2={outerX + outerW} y2={outerY - 0.72} stroke={DIM_COLOR} strokeWidth={0.022} />
-          <line x1={outerX} y1={outerY - 0.88} x2={outerX} y2={outerY - 0.08} stroke="#94A3B8" strokeWidth={0.015} />
-          <line x1={outerX + outerW} y1={outerY - 0.88} x2={outerX + outerW} y2={outerY - 0.08} stroke="#94A3B8" strokeWidth={0.015} />
-          <DimTick x={outerX} y={outerY - 0.72} />
-          <DimTick x={outerX + outerW} y={outerY - 0.72} />
+          <line x1={outerX} y1={outerY - topDimOffset} x2={outerX + outerW} y2={outerY - topDimOffset} stroke={DIM_COLOR} strokeWidth={0.022} />
+          <line x1={outerX} y1={outerY - topDimOffset - 0.16} x2={outerX} y2={outerY - 0.08} stroke="#94A3B8" strokeWidth={0.015} />
+          <line x1={outerX + outerW} y1={outerY - topDimOffset - 0.16} x2={outerX + outerW} y2={outerY - 0.08} stroke="#94A3B8" strokeWidth={0.015} />
+          <DimTick x={outerX} y={outerY - topDimOffset} />
+          <DimTick x={outerX + outerW} y={outerY - topDimOffset} />
           <text
             x={outerX + outerW / 2}
-            y={outerY - 0.86}
+            y={outerY - topDimOffset - 0.14}
             textAnchor="middle"
             fontSize={0.23}
             fontWeight={600}
@@ -599,12 +778,18 @@ export function FloorPlanSvg({
           </text>
 
           {/* Subtle facade cardinal markers */}
-          <text x={outerX + outerW / 2} y={outerY - 0.24} textAnchor="middle" fontSize={0.16} fill="#94A3B8">
+          <text
+            x={outerX + outerW / 2}
+            y={hasNorthTerrace ? outerY - terraceDepth - 0.44 : outerY - 0.24}
+            textAnchor="middle"
+            fontSize={0.16}
+            fill="#94A3B8"
+          >
             СЕВЕР (тихий фасад)
           </text>
           <text
             x={outerX + outerW / 2}
-            y={hasSouthOutwardDoor ? outerY + outerH + bottomDimOffset + 0.56 : outerY + outerH + 0.28}
+            y={hasSouthOutwardDoor || hasSouthTerrace ? outerY + outerH + bottomDimOffset + 0.56 : outerY + outerH + 0.28}
             textAnchor="middle"
             fontSize={0.16}
             fill="#94A3B8"
@@ -617,8 +802,24 @@ export function FloorPlanSvg({
       {/* Wall thickness callouts when enabled */}
       {showWallSpecs && (
         <g pointerEvents="none" fontFamily="IBM Plex Mono, monospace" fontSize={0.17}>
-          <rect x={outerX + outerW - 2.45} y={outerY - 0.44} width={2.45} height={0.3} rx={0.04} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={0.015} />
-          <text x={outerX + outerW - 1.22} y={outerY - 0.28} textAnchor="middle" dominantBaseline="central" fill="#1B4D7E" fontWeight={600}>
+          <rect
+            x={outerX + outerW - 2.45}
+            y={hasNorthTerrace ? outerY - terraceDepth - 0.44 : outerY - 0.44}
+            width={2.45}
+            height={0.3}
+            rx={0.04}
+            fill="#FFFFFF"
+            stroke="#CBD5E1"
+            strokeWidth={0.015}
+          />
+          <text
+            x={outerX + outerW - 1.22}
+            y={hasNorthTerrace ? outerY - terraceDepth - 0.28 : outerY - 0.28}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#1B4D7E"
+            fontWeight={600}
+          >
             каркас {Math.round(wallThicknessM * 1000)} мм
           </text>
 
@@ -663,7 +864,10 @@ export function FloorPlanSvg({
       )}
 
       {/* Crisp minimal compass rose (top-right corner) */}
-      <g transform={`translate(${outerX + outerW + 0.72}, ${outerY - 0.52})`} pointerEvents="none">
+      <g
+        transform={`translate(${outerX + outerW + 0.72}, ${hasNorthTerrace ? outerY - topDimOffset + 0.16 : outerY - 0.52})`}
+        pointerEvents="none"
+      >
         <circle cx={0} cy={0} r={0.28} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={0.02} />
         <path d="M 0 -0.2 L 0.08 0.08 L 0 0.02 L -0.08 0.08 Z" fill={BLUEPRINT_ACCENT} />
         <text x={0} y={-0.36} textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize={0.16} fontWeight={600} fill="#171C22">
